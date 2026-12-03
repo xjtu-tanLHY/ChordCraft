@@ -1,6 +1,6 @@
 package com.chordcraft.android;
 
-import android.app.Activity;
+import androidx.appcompat.app.AppCompatActivity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -51,7 +52,7 @@ import app.tuxguitar.song.models.TGTrack;
  * <900dp overlay drawers. Includes 52dp toolbar, ScoreCanvasView, collapsible bottom tray,
  * SAF Open/Save/Export, and 28dp status bar.
  */
-public class MainActivity extends Activity implements
+public class MainActivity extends AppCompatActivity implements
         ChordCraftDocumentStore.DocumentListener,
         ChordCraftPlaybackBridge.PlaybackStateListener,
         AppI18n.Listener {
@@ -112,18 +113,37 @@ public class MainActivity extends Activity implements
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        AppI18n.getInstance().init(this);
+        try {
+            AppI18n.getInstance().init(this);
 
-        initServices();
-        buildRootUi();
+            initServices();
+            buildRootUi();
 
-        store.addListener(this);
-        playbackBridge.addPlaybackStateListener(this);
-        AppI18n.getInstance().addListener(this);
+            store.addListener(this);
+            playbackBridge.addPlaybackStateListener(this);
+            AppI18n.getInstance().addListener(this);
 
-        syncSongToViews();
-        applyLocalizedTexts();
-        updateToolbarAndStatus();
+            syncSongToViews();
+            applyLocalizedTexts();
+            updateToolbarAndStatus();
+        } catch (Throwable t) {
+            Log.e("ChordCraft", "Startup error", t);
+            showStartupErrorScreen(t);
+        }
+    }
+
+    private void showStartupErrorScreen(Throwable t) {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(MacOSTheme.Colors.DEEPEST_GREY);
+        TextView tv = new TextView(this);
+        int pad = MacOSTheme.dpInt(this, 16);
+        tv.setPadding(pad, pad, pad, pad);
+        tv.setTextColor(MacOSTheme.Colors.SYSTEM_RED);
+        tv.setTextSize(13f);
+        tv.setText("ChordCraft startup error:\n\n" + Log.getStackTraceString(t));
+        tv.setTextIsSelectable(true);
+        sv.addView(tv);
+        setContentView(sv);
     }
 
     private void initServices() {

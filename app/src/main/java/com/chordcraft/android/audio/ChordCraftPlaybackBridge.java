@@ -359,26 +359,34 @@ public class ChordCraftPlaybackBridge implements TGEventListener {
 
 		try {
 			this.midiPlayer.addSequencerProvider(new MidiSequencerProviderImpl(this.tgContext), true);
-		} catch (MidiPlayerException e) {
-			e.printStackTrace();
+		} catch (Throwable t) {
+			t.printStackTrace();
 		}
 
 		try {
-			MidiOutputPortProviderImpl gervillProvider = new MidiOutputPortProviderImpl(this.tgContext);
+			final MidiOutputPortProviderImpl gervillProvider = new MidiOutputPortProviderImpl(this.tgContext);
 			this.midiPlayer.addOutputPortProvider(gervillProvider, true);
 
 			app.tuxguitar.android.midi.port.MidiOutputPortProviderImpl androidMidiProvider =
 					new app.tuxguitar.android.midi.port.MidiOutputPortProviderImpl(this.tgContext);
 			this.midiPlayer.addOutputPortProvider(androidMidiProvider, false);
 
-			if (this.midiPlayer.getOutputPort() == null) {
-				List<MidiOutputPort> ports = gervillProvider.listPorts();
-				if (!ports.isEmpty()) {
-					this.midiPlayer.openOutputPort(ports.get(0).getKey(), true);
+			Thread audioInitThread = new Thread(() -> {
+				try {
+					if (!this.released.get() && this.midiPlayer.getOutputPort() == null) {
+						List<MidiOutputPort> ports = gervillProvider.listPorts();
+						if (!ports.isEmpty()) {
+							this.midiPlayer.openOutputPort(ports.get(0).getKey(), true);
+						}
+					}
+				} catch (Throwable t) {
+					t.printStackTrace();
 				}
-			}
-		} catch (MidiPlayerException e) {
-			e.printStackTrace();
+			}, "ChordCraft-AudioInit");
+			audioInitThread.setDaemon(true);
+			audioInitThread.start();
+		} catch (Throwable t) {
+			t.printStackTrace();
 		}
 	}
 
