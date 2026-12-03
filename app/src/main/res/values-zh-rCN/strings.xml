@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ChordCraft 弦音工坊</string>
+    <string name="app_subtitle">吉他六线谱与 AI 编曲工作台</string>
+</resources>

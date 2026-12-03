@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ChordCraft" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/mac_system_blue</item>
+        <item name="colorOnPrimary">@color/mac_text_on_accent</item>
+        <item name="colorSecondary">@color/mac_light_grey</item>
+        <item name="colorOnSecondary">@color/mac_text_primary</item>
+        <item name="colorSurface">@color/mac_mid_grey</item>
+        <item name="colorOnSurface">@color/mac_text_primary</item>
+        <item name="android:colorBackground">@color/mac_deepest_grey</item>
+        <item name="android:windowBackground">@color/mac_deepest_grey</item>
+        <item name="android:statusBarColor">@color/mac_light_grey</item>
+        <item name="android:navigationBarColor">@color/mac_deepest_grey</item>
+        <item name="android:textColorPrimary">@color/mac_text_primary</item>
+        <item name="android:textColorSecondary">@color/mac_text_secondary</item>
+    </style>
+</resources>

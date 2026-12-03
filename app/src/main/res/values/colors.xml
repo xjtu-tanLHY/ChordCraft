@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Base macOS Dark Surfaces -->
+    <color name="mac_deepest_grey">#1C1C1E</color>
+    <color name="mac_mid_grey">#2C2C2E</color>
+    <color name="mac_light_grey">#3A3A3C</color>
+    <color name="mac_vibrancy_bg">#CC1C1C1E</color>
+
+    <!-- System Accents -->
+    <color name="mac_system_blue">#0A84FF</color>
+    <color name="mac_system_blue_hover">#2491FF</color>
+    <color name="mac_system_blue_pressed">#0070E0</color>
+    <color name="mac_system_green">#30D158</color>
+    <color name="mac_system_orange">#FF9F0A</color>
+    <color name="mac_system_red">#FF453A</color>
+    <color name="mac_system_red_hover">#FF5E54</color>
+    <color name="mac_system_red_pressed">#E0382E</color>
+    <color name="mac_secondary_hover">#48484A</color>
+    <color name="mac_secondary_pressed">#2C2C2E</color>
+    <color name="mac_transparent">#00000000</color>
+
+    <!-- Overlays & States -->
+    <color name="mac_selection_blue_fill">#2E0A84FF</color>
+    <color name="mac_hover_white_8">#14FFFFFF</color>
+    <color name="mac_hover_white_6">#0FFFFFFF</color>
+    <color name="mac_pressed_white_12">#1FFFFFFF</color>
+    <color name="mac_segment_track_bg">#0FFFFFFF</color>
+    <color name="mac_disabled_surface">#14FFFFFF</color>
+
+    <!-- Text Hierarchy -->
+    <color name="mac_text_primary">#EBFFFFFF</color>
+    <color name="mac_text_secondary">#99FFFFFF</color>
+    <color name="mac_text_disabled">#66FFFFFF</color>
+    <color name="mac_text_on_accent">#FFFFFF</color>
+
+    <!-- Borders & Dividers (strictly 1dp, 8-12% white) -->
+    <color name="mac_divider">#14FFFFFF</color>
+    <color name="mac_border_subtle">#14FFFFFF</color>
+    <color name="mac_border_default">#1AFFFFFF</color>
+    <color name="mac_border_strong">#1FFFFFFF</color>
+</resources>

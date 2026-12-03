@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Radii -->
+    <dimen name="mac_radius_card">10dp</dimen>
+    <dimen name="mac_radius_button">6dp</dimen>
+    <dimen name="mac_radius_input">6dp</dimen>
+    <dimen name="mac_radius_row">6dp</dimen>
+    <dimen name="mac_radius_segment_track">8dp</dimen>
+    <dimen name="mac_radius_segment_thumb">6dp</dimen>
+    <dimen name="mac_radius_panel">14dp</dimen>
+    <dimen name="mac_radius_pill">999dp</dimen>
+
+    <!-- Spacing -->
+    <dimen name="mac_space_xs">4dp</dimen>
+    <dimen name="mac_space_sm">6dp</dimen>
+    <dimen name="mac_space_md">12dp</dimen>
+    <dimen name="mac_space_lg">16dp</dimen>
+    <dimen name="mac_space_xl">24dp</dimen>
+
+    <!-- Structural dimensions -->
+    <dimen name="mac_border_width">1dp</dimen>
+    <dimen name="mac_sidebar_width">240dp</dimen>
+    <dimen name="mac_sidebar_padding">12dp</dimen>
+    <dimen name="mac_toolbar_height">52dp</dimen>
+    <dimen name="mac_row_height">44dp</dimen>
+    <dimen name="mac_row_padding_h">12dp</dimen>
+    <dimen name="mac_segment_height">28dp</dimen>
+    <dimen name="mac_button_padding_v">6dp</dimen>
+    <dimen name="mac_button_padding_h">14dp</dimen>
+    <dimen name="mac_traffic_light_size">12dp</dimen>
+    <dimen name="mac_traffic_light_gap">8dp</dimen>
+
+    <!-- Typography sizes -->
+    <dimen name="mac_text_display">40sp</dimen>
+    <dimen name="mac_text_heading">32sp</dimen>
+    <dimen name="mac_text_title">17sp</dimen>
+    <dimen name="mac_text_body">15sp</dimen>
+    <dimen name="mac_text_toolbar_title">13sp</dimen>
+    <dimen name="mac_text_control">13sp</dimen>
+    <dimen name="mac_text_button">13sp</dimen>
+    <dimen name="mac_text_caption">11sp</dimen>
+    <dimen name="mac_text_mono_sm">12sp</dimen>
+    <dimen name="mac_text_mono_md">13sp</dimen>
+</resources>
