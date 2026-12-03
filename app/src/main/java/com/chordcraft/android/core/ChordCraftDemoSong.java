@@ -176,7 +176,9 @@ public final class ChordCraftDemoSong {
             }
         }
 
+        songManager.updatePreciseStart(song);
         songManager.autoCompleteSilences(song);
+        songManager.updatePreciseStart(song);
         return song;
     }
 
