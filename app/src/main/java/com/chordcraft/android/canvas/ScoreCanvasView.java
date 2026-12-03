@@ -74,9 +74,14 @@ public class ScoreCanvasView extends View implements TGController {
 
     private float density = 1f;
     private float zoomRatio = 1f;
-    private float minZoomRatio = 0.5f;
+    private float minZoomRatio = 0.35f;
     private float maxZoomRatio = 2.5f;
     private float scalePreviewRatio = 0f;
+    private float scalePivotX = 0f;
+    private float scalePivotY = 0f;
+    /** When >= 0 the pending zoom change keeps this view point pinned instead of the origin. */
+    private float pendingFocusX = -1f;
+    private float pendingFocusY = -1f;
 
     private float scrollX = 0f;
     private float scrollY = 0f;
@@ -139,11 +144,16 @@ public class ScoreCanvasView extends View implements TGController {
             @Override
             public boolean onScaleBegin(ScaleGestureDetector detector) {
                 startZoom = zoomRatio;
+                scalePivotX = detector.getFocusX();
+                scalePivotY = detector.getFocusY();
                 return true;
             }
 
             @Override
             public boolean onScale(ScaleGestureDetector detector) {
+                // Track the live focus: the fingers usually drift while pinching.
+                scalePivotX = detector.getFocusX();
+                scalePivotY = detector.getFocusY();
                 float next = clamp(startZoom * detector.getScaleFactor(), minZoomRatio, maxZoomRatio);
                 scalePreviewRatio = next;
                 invalidate();
@@ -152,10 +162,18 @@ public class ScoreCanvasView extends View implements TGController {
 
             @Override
             public void onScaleEnd(ScaleGestureDetector detector) {
-                if (scalePreviewRatio > 0f) {
-                    setZoomRatio(scalePreviewRatio);
-                    scalePreviewRatio = 0f;
+                float target = scalePreviewRatio;
+                scalePreviewRatio = 0f;
+                if (target <= 0f || Math.abs(target - zoomRatio) <= 0.001f) {
+                    invalidate();
+                    return;
                 }
+                // Real relayout on the next frame; keep the point under the fingers pinned.
+                pendingFocusX = scalePivotX;
+                pendingFocusY = scalePivotY;
+                setZoomRatio(target);
+                pendingFocusX = -1f;
+                pendingFocusY = -1f;
             }
         });
 
@@ -285,10 +303,27 @@ public class ScoreCanvasView extends View implements TGController {
     public void setZoomRatio(float ratio) {
         float clamped = clamp(ratio, minZoomRatio, maxZoomRatio);
         if (Math.abs(this.zoomRatio - clamped) > 0.001f) {
+            float previousZoom = this.zoomRatio;
+            float previousScrollX = this.scrollX;
+            float previousScrollY = this.scrollY;
+
             this.zoomRatio = clamped;
             if (this.layout != null) {
                 this.layout.loadStyles(this.density * this.zoomRatio);
             }
+
+            // Everything is laid out again at the new scale, so the scroll offset has to be
+            // moved too - otherwise the score jumps to a completely different place.
+            if (this.pendingFocusX >= 0f) {
+                this.scrollX = ZoomMath.scrollToKeepFocus(this.pendingFocusX, previousScrollX, previousZoom, clamped);
+                this.scrollY = ZoomMath.scrollToKeepFocus(this.pendingFocusY, previousScrollY, previousZoom, clamped);
+            } else {
+                this.scrollX = ZoomMath.scaleScroll(previousScrollX, previousZoom, clamped);
+                this.scrollY = ZoomMath.scaleScroll(previousScrollY, previousZoom, clamped);
+            }
+            this.scrollX = Math.max(0f, this.scrollX);
+            this.scrollY = Math.max(0f, this.scrollY);
+
             updateTablature();
             if (this.onZoomChangedListener != null) {
                 this.onZoomChangedListener.onZoomChanged(this.zoomRatio);
@@ -305,11 +340,11 @@ public class ScoreCanvasView extends View implements TGController {
     }
 
     public void zoomIn() {
-        setZoomRatio(this.zoomRatio + 0.15f);
+        setZoomRatio(ZoomMath.nextStep(this.zoomRatio, true, minZoomRatio, maxZoomRatio));
     }
 
     public void zoomOut() {
-        setZoomRatio(this.zoomRatio - 0.15f);
+        setZoomRatio(ZoomMath.nextStep(this.zoomRatio, false, minZoomRatio, maxZoomRatio));
     }
 
     public void setAutoScrollEnabled(boolean enabled) {
@@ -410,7 +445,11 @@ public class ScoreCanvasView extends View implements TGController {
         canvas.save();
         if (this.scalePreviewRatio > 0f) {
             float factor = this.scalePreviewRatio / Math.max(0.01f, this.zoomRatio);
+            // Zoom around the pinch focus. Scaling around (0,0) made the score fly away from
+            // the fingers while the gesture was still in progress.
+            canvas.translate(this.scalePivotX, this.scalePivotY);
             canvas.scale(factor, factor);
+            canvas.translate(-this.scalePivotX, -this.scalePivotY);
         }
 
         // 2. Measure bands (#2c2c2e) behind visible measures
@@ -436,8 +475,11 @@ public class ScoreCanvasView extends View implements TGController {
         // 5. Update scroll bounds from layout dimensions
         this.maxScrollX = Math.max(0f, this.layout.getWidth() - viewW);
         this.maxScrollY = Math.max(0f, this.layout.getHeight() - viewH);
-        this.scrollX = clamp(this.scrollX, 0f, this.maxScrollX);
-        this.scrollY = clamp(this.scrollY, 0f, this.maxScrollY);
+        float boundedScrollX = clamp(this.scrollX, 0f, this.maxScrollX);
+        float boundedScrollY = clamp(this.scrollY, 0f, this.maxScrollY);
+        boolean scrollChanged = boundedScrollX != this.scrollX || boundedScrollY != this.scrollY;
+        this.scrollX = boundedScrollX;
+        this.scrollY = boundedScrollY;
 
         painter.dispose();
         canvas.restore();
@@ -445,6 +487,12 @@ public class ScoreCanvasView extends View implements TGController {
         // 6. Floating zoom pill
         if (this.showZoomPill) {
             drawZoomPill(canvas, viewW, viewH);
+        }
+
+        // Zooming out can push the viewport past the end of the score; the clamp above only
+        // takes effect on the next frame, so repaint once to settle on the real bounds.
+        if (scrollChanged) {
+            postInvalidateOnAnimation();
         }
     }
 

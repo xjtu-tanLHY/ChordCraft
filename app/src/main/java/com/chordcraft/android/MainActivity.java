@@ -1,6 +1,11 @@
 package com.chordcraft.android;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -11,6 +16,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -144,6 +150,7 @@ public class MainActivity extends AppCompatActivity implements
         tv.setTextIsSelectable(true);
         sv.addView(tv);
         setContentView(sv);
+        applySystemBarInsets(sv);
     }
 
     private void initServices() {
@@ -348,8 +355,64 @@ public class MainActivity extends AppCompatActivity implements
         ));
 
         setContentView(root);
+        applySystemBarInsets(root);
         switchWorkspace(activeNavId);
         updateDrawerVisibility();
+    }
+
+    /**
+     * Android 15 (targetSdk 35) forces edge-to-edge: the window is laid out behind the status
+     * and navigation bars, so the 52dp toolbar would slide underneath the clock/battery icons.
+     * We keep drawing edge-to-edge (translucent bars, macOS look) and inset the root ourselves.
+     */
+    private void applySystemBarInsets(View root) {
+        if (root == null) {
+            return;
+        }
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        final int baseLeft = root.getPaddingLeft();
+        final int baseTop = root.getPaddingTop();
+        final int baseRight = root.getPaddingRight();
+        final int baseBottom = root.getPaddingBottom();
+        final int toolbarHeight = MacOSTheme.dpInt(this, MacOSTheme.Spacing.TOOLBAR_HEIGHT_DP);
+
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+
+            // The toolbar grows by the status bar height and gets top padding, so its vibrancy
+            // background bleeds into the status bar area instead of leaving a bare strip.
+            if (toolbarView != null) {
+                ViewGroup.LayoutParams lp = toolbarView.getLayoutParams();
+                if (lp != null) {
+                    int targetHeight = toolbarHeight + bars.top;
+                    if (lp.height != targetHeight) {
+                        lp.height = targetHeight;
+                        toolbarView.setLayoutParams(lp);
+                    }
+                }
+                if (toolbarView.getPaddingTop() != bars.top) {
+                    toolbarView.setPadding(0, bars.top, 0, 0);
+                }
+            }
+
+            // Keyboard wins over the navigation bar while it is visible, otherwise the
+            // AI / settings text fields would sit behind it on gesture-nav devices.
+            int bottom = Math.max(bars.bottom, ime.bottom);
+            view.setPadding(baseLeft + bars.left, baseTop, baseRight + bars.right, baseBottom + bottom);
+            return windowInsets;
+        });
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), root);
+        if (controller != null) {
+            // The shell background is #1c1c1e, so system icons must be the light variant.
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        }
+
+        ViewCompat.requestApplyInsets(root);
     }
 
     private void buildToolbarButtons(boolean wide) {

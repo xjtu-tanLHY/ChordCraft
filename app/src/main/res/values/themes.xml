@@ -9,8 +9,13 @@
         <item name="colorOnSurface">@color/mac_text_primary</item>
         <item name="android:colorBackground">@color/mac_deepest_grey</item>
         <item name="android:windowBackground">@color/mac_deepest_grey</item>
-        <item name="android:statusBarColor">@color/mac_light_grey</item>
-        <item name="android:navigationBarColor">@color/mac_deepest_grey</item>
+        <!-- Draw edge-to-edge and let MainActivity.applySystemBarInsets() pad the shell;
+             a solid status bar colour would leave a light strip above the dark toolbar. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:textColorPrimary">@color/mac_text_primary</item>
         <item name="android:textColorSecondary">@color/mac_text_secondary</item>
     </style>

@@ -70,7 +70,12 @@ public class DarkScoreStyles extends TGLayoutStyles {
         this.setEffectSpacing(8f);
 
         this.setLineWidths(new float[] {0f, 1f, 2f, 3f, 4f, 5f});
-        this.setDurationWidths(new float[] {32f, 26f, 22f, 20f, 19f, 18f});
+        // Eighth-note spacing drives how wide a 4/4 measure gets. The original TuxGuitar
+        // desktop values (32/26/22/20/19/18) produce ~600px measures at density 3, which is
+        // wider than half a 1080p phone screen - the score ended up one measure per line and
+        // overflowed horizontally at zoom > 1.2. Scaled to ~75% so two measures fit a line
+        // and pinch-zoom has room to breathe.
+        this.setDurationWidths(new float[] {26f, 21f, 17f, 15f, 14f, 13f});
 
         this.setDefaultFont(new UIFontModel("sans-serif", 8f, false, false));
         this.setNoteFont(new UIFontModel("monospace", 9.5f, true, false));
