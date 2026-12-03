@@ -17,7 +17,10 @@ import app.tuxguitar.song.models.TGTrack;
 import app.tuxguitar.song.models.TGVoice;
 import app.tuxguitar.util.TGContext;
 import app.tuxguitar.util.plugin.TGPluginManager;
+import app.tuxguitar.resource.TGResourceManager;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -35,6 +38,11 @@ public class ChordCraftDocumentStore {
     }
 
     private static volatile ChordCraftDocumentStore instance;
+
+    /** Maximum number of undoable score snapshots kept in memory. */
+    private static final int MAX_HISTORY = 60;
+    /** Rapid identical edits (e.g. dragging a mixer slider) are coalesced into one undo step. */
+    private static final long HISTORY_COALESCE_MS = 350L;
 
     private final TGContext tgContext;
     private final TGDocumentManager documentManager;
@@ -55,6 +63,17 @@ public class ChordCraftDocumentStore {
     private String currentFileName = "Midnight Fingerstyle.tg";
     private boolean dirty = false;
 
+    /**
+     * Snapshot based undo/redo history. TuxGuitar's {@link TGUndoableManager} only records edits
+     * performed through {@code TGActionManager}, while this app edits {@link TGSong} models
+     * directly (AI tools, inspectors, mixer). Every {@link #markEdited(boolean)} therefore stores
+     * the state that existed <em>before</em> the edit, which is exactly {@link #historyBaseline}.
+     */
+    private final Deque<TGSong> undoHistory = new ArrayDeque<>();
+    private final Deque<TGSong> redoHistory = new ArrayDeque<>();
+    private TGSong historyBaseline;
+    private long lastHistoryPushAt = 0L;
+
     public static ChordCraftDocumentStore getInstance() {
         if (instance == null) {
             synchronized (ChordCraftDocumentStore.class) {
@@ -73,6 +92,14 @@ public class ChordCraftDocumentStore {
         this.undoableManager = TGUndoableManager.getInstance(this.tgContext);
 
         this.actionManager.setActionContextFactory(() -> createActionContext());
+
+        // TuxGuitar resolves its format plugins through TGResourceManager. Without a resource
+        // loader the service lookup is a no-op, so .gp3/.gp4/.gp5/.gpx/.ptb/.mid/.ly/.tab support
+        // was silently missing. Install a classpath loader before connecting the plugins.
+        TGResourceManager resourceManager = TGResourceManager.getInstance(this.tgContext);
+        if (resourceManager.getResourceLoader() == null) {
+            resourceManager.setResourceLoader(new ClasspathResourceLoader());
+        }
 
         // Connect TuxGuitar format plugins registered via META-INF/services
         TGPluginManager.getInstance(this.tgContext).connectEnabled();
@@ -117,6 +144,7 @@ public class ChordCraftDocumentStore {
         this.revision++;
         this.playbackRevision++;
         clampCaretToSong();
+        resetHistory();
         notifyDocumentChanged();
         notifyCaretChanged();
         notifyPlaybackRevisionChanged();
@@ -181,6 +209,7 @@ public class ChordCraftDocumentStore {
     }
 
     public synchronized void markEdited(boolean affectsPlayback) {
+        captureHistoryBeforeEdit();
         this.dirty = true;
         this.revision++;
         if (affectsPlayback) {
@@ -193,38 +222,114 @@ public class ChordCraftDocumentStore {
         }
     }
 
+    // ---- Snapshot based undo / redo ----
+
+    /** Discards all history and re-baselines against the current song (used after loading a file). */
+    private void resetHistory() {
+        this.undoHistory.clear();
+        this.redoHistory.clear();
+        this.historyBaseline = copySong(getSong());
+        this.lastHistoryPushAt = 0L;
+    }
+
+    private TGSong copySong(TGSong source) {
+        if (source == null) {
+            return null;
+        }
+        return source.clone(getSongManager().getFactory());
+    }
+
+    /**
+     * Pushes the pre-edit state onto the undo stack. Called from {@link #markEdited(boolean)}
+     * because every mutation in this app is immediately followed by a markEdited() call.
+     */
+    private void captureHistoryBeforeEdit() {
+        TGSong current = getSong();
+        if (current == null) {
+            return;
+        }
+        if (this.historyBaseline == null) {
+            this.historyBaseline = copySong(current);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        boolean coalesce = !this.undoHistory.isEmpty()
+                && (now - this.lastHistoryPushAt) < HISTORY_COALESCE_MS;
+        if (!coalesce) {
+            this.undoHistory.push(this.historyBaseline);
+            while (this.undoHistory.size() > MAX_HISTORY) {
+                this.undoHistory.removeLast();
+            }
+            this.redoHistory.clear();
+        }
+        this.historyBaseline = copySong(current);
+        this.lastHistoryPushAt = now;
+    }
+
+    /** Restores a snapshot into the live song object so all existing references stay valid. */
+    private void applySnapshot(TGSong snapshot) {
+        if (snapshot == null) {
+            return;
+        }
+        TGSong live = getSong();
+        if (live == null) {
+            this.documentManager.setSong(snapshot.clone(getSongManager().getFactory()));
+        } else {
+            live.copyFrom(getSongManager().getFactory(), snapshot);
+        }
+        this.dirty = true;
+        this.revision++;
+        this.playbackRevision++;
+        clampCaretToSong();
+        this.historyBaseline = copySong(getSong());
+        this.lastHistoryPushAt = 0L;
+        notifyDocumentChanged();
+        notifyCaretChanged();
+        notifyPlaybackRevisionChanged();
+    }
+
     public synchronized boolean undo() {
-        if (!this.undoableManager.canUndo()) {
+        if (this.undoHistory.isEmpty()) {
             return false;
         }
-        try {
-            this.undoableManager.undo(createActionContext());
-            markEdited(true);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
+        TGSong current = copySong(getSong());
+        TGSong previous = this.undoHistory.pop();
+        if (current != null) {
+            this.redoHistory.push(current);
+            while (this.redoHistory.size() > MAX_HISTORY) {
+                this.redoHistory.removeLast();
+            }
         }
+        applySnapshot(previous);
+        return true;
     }
 
     public synchronized boolean redo() {
-        if (!this.undoableManager.canRedo()) {
+        if (this.redoHistory.isEmpty()) {
             return false;
         }
-        try {
-            this.undoableManager.redo(createActionContext());
-            markEdited(true);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
+        TGSong current = copySong(getSong());
+        TGSong next = this.redoHistory.pop();
+        if (current != null) {
+            this.undoHistory.push(current);
+            while (this.undoHistory.size() > MAX_HISTORY) {
+                this.undoHistory.removeLast();
+            }
         }
+        applySnapshot(next);
+        return true;
     }
 
     public boolean canUndo() {
-        return this.undoableManager.canUndo();
+        return !this.undoHistory.isEmpty();
     }
 
     public boolean canRedo() {
-        return this.undoableManager.canRedo();
+        return !this.redoHistory.isEmpty();
+    }
+
+    public synchronized void clearHistory() {
+        resetHistory();
     }
 
     public synchronized void setCaret(int measureNumber, int beatIndex, int stringNumber, int voiceIndex) {

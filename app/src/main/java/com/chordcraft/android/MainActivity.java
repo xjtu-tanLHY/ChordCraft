@@ -381,13 +381,13 @@ public class MainActivity extends AppCompatActivity implements
         undoBtn = new MacSystemButton(this);
         undoBtn.setCompact(true);
         undoBtn.setVariant(MacSystemButton.Variant.GHOST);
-        undoBtn.setOnClickListener(v -> store.undo());
+        undoBtn.setOnClickListener(v -> performUndo());
         toolbarView.addRightView(undoBtn);
 
         redoBtn = new MacSystemButton(this);
         redoBtn.setCompact(true);
         redoBtn.setVariant(MacSystemButton.Variant.GHOST);
-        redoBtn.setOnClickListener(v -> store.redo());
+        redoBtn.setOnClickListener(v -> performRedo());
         toolbarView.addRightView(redoBtn);
 
         fileBtn = new MacSystemButton(this);
@@ -504,6 +504,15 @@ public class MainActivity extends AppCompatActivity implements
     }
 
     private void switchWorkspace(String navId) {
+        // "AI Composer" is not a workspace pane: it docks/un-docks the assistant drawer while the
+        // current pane (editor / mixer / effects / settings) stays visible.
+        if ("ai".equals(navId)) {
+            aiDrawerOpen = true;
+            updateDrawerVisibility();
+            updateToolbarAndStatus();
+            sidebarView.setSelectedId("ai");
+            return;
+        }
         workspaceHost.removeAllViews();
         View target;
         if ("mixer".equals(navId)) {
@@ -518,6 +527,24 @@ public class MainActivity extends AppCompatActivity implements
         workspaceHost.addView(target, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         sidebarView.setSelectedId(navId);
+    }
+
+    private void performUndo() {
+        if (playbackBridge.isPlaying()) {
+            playbackBridge.stop();
+        }
+        if (store.undo()) {
+            updateToolbarAndStatus();
+        }
+    }
+
+    private void performRedo() {
+        if (playbackBridge.isPlaying()) {
+            playbackBridge.stop();
+        }
+        if (store.redo()) {
+            updateToolbarAndStatus();
+        }
     }
 
     private void refreshTrayBody() {
@@ -694,8 +721,15 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     public void onDocumentChanged(int songVersion, int revision) {
         runOnUiThread(() -> {
-            scoreCanvas.updateTablature();
-            rebuildSidebarItems();
+            // Opening a file / resetting the demo replaces the TGSong instance; the canvas and the
+            // sequencer hold their own reference, so they have to be re-bound (otherwise the old
+            // score kept being displayed after a load).
+            if (scoreCanvas.getSong() != store.getSong()) {
+                syncSongToViews();
+            } else {
+                scoreCanvas.updateTablature();
+                rebuildSidebarItems();
+            }
             updateToolbarAndStatus();
             if ("ascii".equals(activeTrayTab) && trayExpanded) {
                 asciiTextView.setText(AsciiTabRenderer.renderAsciiTab(
@@ -713,6 +747,12 @@ public class MainActivity extends AppCompatActivity implements
             playbackBridge.setActiveTrackNumber(activeTrackNumber);
             updateToolbarAndStatus();
         });
+    }
+
+    @Override
+    public void onPlaybackRevisionChanged(int playbackRevision) {
+        // Keep the sequencer in sync with the current song after edits / undo / redo.
+        runOnUiThread(() -> playbackBridge.syncSongAndChannels());
     }
 
     @Override

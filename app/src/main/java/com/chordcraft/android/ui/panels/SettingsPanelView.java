@@ -38,7 +38,7 @@ public class SettingsPanelView extends ScrollView implements AppI18n.Listener {
     private final ScoreCanvasView scoreCanvas;
 
     private final LinearLayout rootColumn;
-    private String testResultMsg = "";
+    private volatile String testResultMsg = "";
 
     public SettingsPanelView(
             Context context,

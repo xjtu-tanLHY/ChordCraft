@@ -78,6 +78,7 @@ public class TrackMixerPanelView extends ScrollView implements
     private final LinearLayout detailContainer;
 
     private String activeTab = "mixer";
+    private boolean interactingWithSlider = false;
 
     public TrackMixerPanelView(Context context, ChordCraftDocumentStore store, ChordCraftPlaybackBridge playbackBridge) {
         this(context, null, store, playbackBridge);
@@ -187,12 +188,24 @@ public class TrackMixerPanelView extends ScrollView implements
 
     @Override
     public void onDocumentChanged(int songVersion, int revision) {
-        post(this::refreshAll);
+        post(this::refreshUnlessInteracting);
     }
 
     @Override
     public void onCaretChanged(int measureNumber, int beatIndex, int stringNumber, int voiceIndex, int activeTrackNumber) {
-        post(this::refreshAll);
+        post(this::refreshUnlessInteracting);
+    }
+
+    /**
+     * Every mixer interaction calls {@code store.markEdited()}, which notifies listeners
+     * synchronously. Rebuilding the detail pane while the user is dragging a SeekBar would
+     * destroy the view under the finger, so the refresh is deferred until the drag ends.
+     */
+    private void refreshUnlessInteracting() {
+        if (this.interactingWithSlider) {
+            return;
+        }
+        refreshAll();
     }
 
     @Override
@@ -512,8 +525,14 @@ public class TrackMixerPanelView extends ScrollView implements
                     onChanged.accept(progress);
                 }
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
+            @Override public void onStartTrackingTouch(SeekBar bar) {
+                interactingWithSlider = true;
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                interactingWithSlider = false;
+                // Re-sync once the drag finished (changes were suppressed while dragging).
+                post(TrackMixerPanelView.this::refreshAll);
+            }
         });
 
         col.addView(header);

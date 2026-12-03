@@ -1,4 +1,5 @@
-﻿app.tuxguitar.io.gtp.GP1InputStreamPlugin
+# TuxGuitar format plugin providers (one class per line, no BOM).
+app.tuxguitar.io.gtp.GP1InputStreamPlugin
 app.tuxguitar.io.gtp.GP2InputStreamPlugin
 app.tuxguitar.io.gtp.GP3InputStreamPlugin
 app.tuxguitar.io.gtp.GP4InputStreamPlugin
@@ -6,7 +7,6 @@ app.tuxguitar.io.gtp.GP5InputStreamPlugin
 app.tuxguitar.io.gtp.GP3OutputStreamPlugin
 app.tuxguitar.io.gtp.GP4OutputStreamPlugin
 app.tuxguitar.io.gtp.GP5OutputStreamPlugin
-# Add here the TGPlugin implementation class names.
 app.tuxguitar.io.gpx.v7.GPXInputStreamPlugin
 app.tuxguitar.io.gpx.v6.GPXInputStreamPlugin
 app.tuxguitar.io.ptb.PTInputStreamPlugin

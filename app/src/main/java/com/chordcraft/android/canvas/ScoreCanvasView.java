@@ -106,6 +106,7 @@ public class ScoreCanvasView extends View implements TGController {
 
     private final Paint overlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF tempRect = new RectF();
+    private final RectF zoomPillRect = new RectF();
 
     public ScoreCanvasView(Context context) {
         this(context, null, 0);
@@ -413,7 +414,12 @@ public class ScoreCanvasView extends View implements TGController {
         }
 
         // 2. Measure bands (#2c2c2e) behind visible measures
+        // Overlays live in layout coordinates, exactly like the notation itself, so they must
+        // be translated by the current scroll offset or they would drift away from the score.
+        canvas.save();
+        canvas.translate(-this.scrollX, -this.scrollY);
         drawMeasureBands(canvas, viewW, viewH);
+        canvas.restore();
 
         // 3. TuxGuitar notation & tablature
         AndroidPainter painter = new AndroidPainter(canvas);
@@ -421,8 +427,11 @@ public class ScoreCanvasView extends View implements TGController {
         this.layout.paint(painter, area, -this.scrollX, -this.scrollY);
 
         // 4. Playing beat highlight (#30d158) & active caret (#0a84ff)
+        canvas.save();
+        canvas.translate(-this.scrollX, -this.scrollY);
         drawPlaybackHighlight(canvas);
         drawCaret(canvas);
+        canvas.restore();
 
         // 5. Update scroll bounds from layout dimensions
         this.maxScrollX = Math.max(0f, this.layout.getWidth() - viewW);
@@ -446,6 +455,12 @@ public class ScoreCanvasView extends View implements TGController {
         }
         float pad = 4f * this.density;
         float radius = 8f * this.density;
+        // The canvas is already translated by (-scrollX, -scrollY) here, so the visible
+        // window in these coordinates starts at (scrollX, scrollY) instead of (0, 0).
+        float visibleLeft = this.scrollX;
+        float visibleTop = this.scrollY;
+        float visibleRight = visibleLeft + viewW;
+        float visibleBottom = visibleTop + viewH;
         Iterator<TGMeasure> it = track.getMeasures();
         while (it.hasNext()) {
             TGMeasureImpl measure = (TGMeasureImpl) it.next();
@@ -456,7 +471,7 @@ public class ScoreCanvasView extends View implements TGController {
             float y = measure.getPosY();
             float w = measure.getWidth(this.layout) + measure.getSpacing();
             float h = measure.getTs().getSize();
-            if (x + w < 0 || x > viewW || y + h < 0 || y > viewH) {
+            if (x + w < visibleLeft || x > visibleRight || y + h < visibleTop || y > visibleBottom) {
                 continue;
             }
             this.tempRect.set(x - pad, y - pad, x + w + pad, y + h + pad);
@@ -573,6 +588,7 @@ public class ScoreCanvasView extends View implements TGController {
         float top = viewH - pillH - margin;
 
         this.tempRect.set(left, top, left + pillW, top + pillH);
+        this.zoomPillRect.set(this.tempRect);
         this.overlayPaint.setStyle(Paint.Style.FILL);
         this.overlayPaint.setColor(DarkScoreStyles.COLOR_PILL_BG_HEX);
         canvas.drawRoundRect(this.tempRect, pillH / 2f, pillH / 2f, this.overlayPaint);
@@ -605,14 +621,11 @@ public class ScoreCanvasView extends View implements TGController {
     }
 
     private boolean handleZoomPillTap(float x, float y) {
-        if (!this.showZoomPill) {
+        if (!this.showZoomPill || this.zoomPillRect.isEmpty()) {
             return false;
         }
-        float pillH = 28f * this.density;
-        float margin = 14f * this.density;
-        float pillW = 130f * this.density;
-        if (x >= getWidth() - pillW - margin && x <= getWidth() - margin
-                && y >= getHeight() - pillH - margin && y <= getHeight() - margin) {
+        // Hit-test the pill exactly where it was last drawn (its width depends on the label).
+        if (this.zoomPillRect.contains(x, y)) {
             resetZoom();
             return true;
         }
@@ -623,7 +636,11 @@ public class ScoreCanvasView extends View implements TGController {
         if (this.song == null || this.layout == null) {
             return;
         }
-        int trackNum = this.layout.getTrackNumberAt(viewY);
+        // Convert touch coordinates (view space) into layout space, otherwise taps land on the
+        // wrong track/measure/beat as soon as the score has been scrolled or zoomed.
+        float tapX = viewX + this.scrollX;
+        float tapY = viewY + this.scrollY;
+        int trackNum = this.layout.getTrackNumberAt(tapY);
         TGTrackImpl track = trackNum > 0
                 ? (TGTrackImpl) this.songManager.getTrack(this.song, trackNum)
                 : getSelectedTrackImpl();
@@ -631,17 +648,17 @@ public class ScoreCanvasView extends View implements TGController {
             return;
         }
 
-        TGMeasureImpl measure = findMeasureAt(track, viewX, viewY);
+        TGMeasureImpl measure = findMeasureAt(track, tapX, tapY);
         if (measure == null) {
             return;
         }
 
-        TGBeatImpl beat = findBeatAt(measure, viewX);
+        TGBeatImpl beat = findBeatAt(measure, tapX);
         if (beat == null) {
             return;
         }
 
-        TGString string = findStringAt(measure, viewY);
+        TGString string = findStringAt(measure, tapY);
         int stringNum = (string != null ? string.getNumber() : this.selectedStringNumber);
 
         this.selectedTrackNumber = track.getNumber();
@@ -767,6 +784,18 @@ public class ScoreCanvasView extends View implements TGController {
         }
         if (moved) {
             postInvalidate();
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // onDetachedFromWindow() disposes the layout and its cached resources; when this view is
+        // re-attached (the editor pane is swapped in/out of the workspace host) it has to be
+        // rebuilt, otherwise the score would stay blank.
+        if (this.song != null) {
+            rebuildLayout();
+            updateTablature();
         }
     }
 

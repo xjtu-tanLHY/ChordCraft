@@ -99,6 +99,10 @@ public class ChordCraftFileService {
             exportMusicXml(song, outputStream);
             return;
         }
+        // The ASCII writer registers the code "tab", but users (and the export dialog) naturally
+        // ask for ".txt"/".text"/".ascii". Without this alias those exports failed with
+        // "Unsupported export format".
+        ext = normalizeWriterAlias(ext);
 
         TGFileFormatManager formatManager = TGFileFormatManager.getInstance(this.tgContext);
         TGFileFormat format = formatManager.findWriterFileFormatByCode(ext);
@@ -356,6 +360,23 @@ public class ChordCraftFileService {
             s = s.substring(1);
         }
         return s;
+    }
+
+    /**
+     * Maps user facing extensions onto the format codes registered by the TuxGuitar plugins
+     * (for example the ASCII writer is registered as "tab", not "txt").
+     */
+    private static String normalizeWriterAlias(String ext) {
+        if ("txt".equals(ext) || "text".equals(ext) || "ascii".equals(ext)) {
+            return "tab";
+        }
+        if ("midi".equals(ext)) {
+            return "mid";
+        }
+        if ("tuxguitar".equals(ext)) {
+            return "tg";
+        }
+        return ext;
     }
 
     private static String durationToMusicXmlType(int durationValue) {

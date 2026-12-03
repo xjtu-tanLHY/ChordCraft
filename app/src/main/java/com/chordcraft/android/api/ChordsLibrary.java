@@ -374,9 +374,34 @@ public final class ChordsLibrary {
 
     public static List<StrumStep> getStrumPattern(String name) {
         if (name != null) {
-            List<StrumStep> found = STRUM_PATTERNS.get(name);
+            String trimmed = name.trim();
+            List<StrumStep> found = STRUM_PATTERNS.get(trimmed);
             if (found != null) {
                 return found;
+            }
+            List<StrumStep> fuzzy = STRUM_PATTERNS.get(trimmed.toLowerCase(Locale.ROOT)
+                    .replace(' ', '_')
+                    .replace('-', '_'));
+            if (fuzzy != null) {
+                return fuzzy;
+            }
+            // Common aliases used by the AI / API clients that do not match a pattern code 1:1.
+            String lower = trimmed.toLowerCase(Locale.ROOT);
+            if (lower.contains("arpeggio") || lower.contains("fingerstyle") || lower.contains("travis")
+                    || lower.contains("broken")) {
+                return STRUM_PATTERNS.get("folk_arpeggio");
+            }
+            if (lower.contains("metal") || lower.contains("chug") || lower.contains("palm")) {
+                return STRUM_PATTERNS.get("metal_chug");
+            }
+            if (lower.contains("eighth") || lower.contains("8th")) {
+                return STRUM_PATTERNS.get("eighth_8");
+            }
+            if (lower.contains("quarter") || lower.contains("strum")) {
+                return STRUM_PATTERNS.get("quarter_4");
+            }
+            if (lower.contains("whole") || lower.contains("letring") || lower.contains("let_ring")) {
+                return STRUM_PATTERNS.get("whole");
             }
         }
         return STRUM_PATTERNS.get("down_down_up_down_up");

@@ -48,6 +48,10 @@ android {
             ]
         }
     }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -56,4 +60,6 @@ dependencies {
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'org.apache.commons:commons-compress:1.26.0'
     implementation 'commons-io:commons-io:2.15.1'
+
+    testImplementation 'junit:junit:4.13.2'
 }
